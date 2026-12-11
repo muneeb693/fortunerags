@@ -58,7 +58,9 @@ function Header() {
     }}>
       <div className="wrap header-inner">
         <Brand />
-        <button className="menu" type="button" aria-expanded={open} aria-controls="navigation" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}<span className="menu-icon" aria-hidden="true"><span></span><span></span></span></button>
+        <button className="menu" type="button" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="navigation" onClick={() => setOpen(!open)}>
+          <span className="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
         <nav id="navigation" aria-label="Main navigation">
           <ul className="nav-links">
             {nav.map(([href, label]) => <li key={href}><a href={href} aria-current={route === href ? 'page' : undefined} className={href === '/products' && currentProduct ? 'current-section' : undefined}>{label}</a></li>)}

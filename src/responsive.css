@@ -217,30 +217,24 @@ button,input,select,textarea { min-width:0; }
   .header-inner { min-height:70px; }
   .header .brand img { width:44px; height:44px; }
   .menu {
-    display:inline-flex;
-    align-items:center;
-    gap:10px;
-    padding:8px 11px;
-    min-height:42px;
+    display:grid;
+    flex:none;
+    place-items:center;
+    width:44px;
+    height:44px;
+    padding:0;
     border:1px solid #cabea4;
     border-radius:24px;
     background:#f3eee2;
     color:var(--dark);
-    font-weight:700;
-    font-size:.84rem;
   }
   .menu-icon {
-    width:20px;
-    height:20px;
     display:grid;
     place-content:center;
     gap:4px;
-    border-radius:50%;
-    background:var(--pine);
   }
-  .menu-icon span { width:9px; height:1px; background:#fffdf6; }
-  .menu[aria-expanded="true"] .menu-icon span:first-child { transform:translateY(2.5px) rotate(45deg); }
-  .menu[aria-expanded="true"] .menu-icon span:last-child { transform:translateY(-2.5px) rotate(-45deg); }
+  .menu-icon span { width:18px; height:2px; border-radius:1px; background:currentColor; }
+  .menu[aria-expanded="true"] { background:var(--pine); color:#fffdf6; }
   #navigation {
     display:none;
     position:absolute;
