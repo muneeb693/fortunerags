@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { ImagePlus, Plus } from 'lucide-react';
 import { displayPrice } from '../catalogue.jsx';
 import { productImageUrl } from '../supabase.js';
@@ -67,7 +67,7 @@ export function ProductEditor({ data, id, ...props }) {
   return <Editor key={id || 'new'} record={record} categories={data.categories} {...props} />;
 }
 
-function Editor({ record, categories, assetUrl, mutate, busy, notify }) {
+function Editor({ record, categories, assetUrl, mutate, busy, notify, navigate }) {
   const [initial] = useState(record);
   const [slug, setSlug] = useState(initial?.slug || '');
   const [slugEdited, setSlugEdited] = useState(Boolean(initial));
@@ -108,12 +108,12 @@ function Editor({ record, categories, assetUrl, mutate, busy, notify }) {
         try { await cleanImages(uploaded); } catch { /* Storage cleanup may be retried by an admin. */ }
         throw error;
       }
-    }, 'Product saved.', { refreshData:false });
+    }, 'Product saved.');
     if (!result.ok) return;
     const removed = initial?.product_images.filter(old => !images.some(item => item.id === old.id)) || [];
     try { await cleanImages(removed); }
     catch { notify({ error:true, text:'Product saved. Removed images may need manual cleanup in Storage.' }); }
-    window.location.assign('/admin/products');
+    navigate('/admin/products');
   }
 
   return <form onSubmit={save} className="a-editor">

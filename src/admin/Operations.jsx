@@ -1,8 +1,7 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { adjustStock, currencies, exportInventory, money, stockStatus, timestamp, units, updatePrices } from './data.js';
 import { CardTitle, Empty, Modal, Pager, ProductCell, Status, Table } from './ui.jsx';
 
-const query = new URLSearchParams(window.location.search);
 const modes = { add:'Add Stock', remove:'Remove Stock', set:'Set Exact Stock' };
 
 function useSelection() {
@@ -15,9 +14,9 @@ function useSelection() {
   }), () => setSelected(new Set())];
 }
 
-function operationProducts(products, search) {
+function operationProducts(products, search, productId) {
   return products.filter(item => item.status !== 'archived' &&
-    (!query.get('product') || query.get('product') === item.id) &&
+    (!productId || productId === item.id) &&
     (item.name + ' ' + (item.sku || '')).toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b) => a.name.localeCompare(b.name));
 }
@@ -57,13 +56,13 @@ function usePage() {
   return { page, setPage, search, updateSearch: event => { setSearch(event.target.value); setPage(0); } };
 }
 
-export function Inventory({ data, assetUrl, mutate, busy, notify }) {
+export function Inventory({ data, assetUrl, mutate, busy, notify, searchParams: query }) {
   const { page,setPage,search,updateSearch } = usePage();
   const [status,setStatus] = useState(query.get('status') || '');
   const [selected,toggle,clear] = useSelection();
   const [adjusting,setAdjusting] = useState(null);
   const size = 15;
-  const list = operationProducts(data.products, search).filter(item => !status || stockStatus(item) === status);
+  const list = operationProducts(data.products, search, query.get('product')).filter(item => !status || stockStatus(item) === status);
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(list.length / size) - 1));
   const chosen = list.filter(item => selected.has(item.id));
   function open(items) {
@@ -139,10 +138,10 @@ function PriceRow({ item, checked, toggle, assetUrl, mutate, busy }) {
   </tr>;
 }
 
-export function Pricing({ data, assetUrl, mutate, busy, confirm, notify }) {
+export function Pricing({ data, assetUrl, mutate, busy, confirm, notify, searchParams: query }) {
   const { page,setPage,search,updateSearch } = usePage();
   const [selected,toggle,clear] = useSelection();
-  const list = operationProducts(data.products, search);
+  const list = operationProducts(data.products, search, query.get('product'));
   const size = 15;
   const visiblePage = Math.min(page, Math.max(0, Math.ceil(list.length / size) - 1));
   const chosen = list.filter(item => selected.has(item.id));

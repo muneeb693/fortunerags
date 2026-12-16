@@ -100,7 +100,8 @@ export default function Admin({ route, logo, assetUrl }) {
   return <AdminShell session={session} route={route} logo={logo} assetUrl={assetUrl} />;
 }
 
-function AdminShell({ session, route, logo, assetUrl }) {
+function AdminShell({ session, route: initialRoute, logo, assetUrl }) {
+  const [location, setLocation] = useState({ route: initialRoute, search: window.location.search });
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [data, setData] = useState(null);
@@ -108,8 +109,32 @@ function AdminShell({ session, route, logo, assetUrl }) {
   const [notice, setNotice] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
-  const current = route === '/admin' ? '/admin/dashboard' : route;
+  const current = location.route === '/admin' ? '/admin/dashboard' : location.route;
   const edit = /^\/admin\/products\/edit\/([0-9a-f-]{36})$/i.exec(current);
+
+  function navigate(href) {
+    window.history.pushState(null, '', href);
+    setLocation({ route: window.location.pathname, search: window.location.search });
+    setMobile(false);
+    window.scrollTo(0, 0);
+  }
+  function followAdminLink(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href]');
+    if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+    const url = new URL(link.href);
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/admin/')) return;
+    event.preventDefault();
+    navigate(url.pathname + url.search);
+  }
+  useEffect(() => {
+    function onBackOrForward() {
+      setLocation({ route: window.location.pathname.replace(/\/$/, '') || '/admin', search: window.location.search });
+      setMobile(false);
+    }
+    window.addEventListener('popstate', onBackOrForward);
+    return () => window.removeEventListener('popstate', onBackOrForward);
+  }, []);
 
   async function refresh() {
     const updated = await loadAdmin();
@@ -129,9 +154,12 @@ function AdminShell({ session, route, logo, assetUrl }) {
       finally { running = false; }
     }
     void poll();
-    const timer = current === '/admin/dashboard' ? setInterval(poll, 15000) : null;
-    return () => { active = false; clearInterval(timer); };
-  }, [current]);
+    const timer = setInterval(() => {
+      if (window.location.pathname === '/admin/dashboard' || window.location.pathname === '/admin') void poll();
+    }, 15000);
+    document.addEventListener('visibilitychange', poll);
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', poll); };
+  }, []);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), notice.error ? 12000 : 5500);
@@ -159,7 +187,7 @@ function AdminShell({ session, route, logo, assetUrl }) {
     if (result.ok) window.location.replace('/admin');
   }
 
-  const props = { data, assetUrl, mutate, busy, confirm: setDialog, notify: setNotice };
+  const props = { data, assetUrl, mutate, busy, confirm: setDialog, notify: setNotice, navigate, searchParams: new URLSearchParams(location.search) };
   let view;
   if (!data) view = error ? <p className="a-error" role="alert">{error} <button onClick={() => window.location.reload()}>Retry</button></p> : <Skeleton />;
   else if (current === '/admin/dashboard') view = <Dashboard {...props} />;
@@ -173,7 +201,7 @@ function AdminShell({ session, route, logo, assetUrl }) {
   else view = <p>Admin page not found. <a href="/admin/dashboard">Open dashboard</a></p>;
 
   const title = edit ? 'Edit Product' : current === '/admin/products/new' ? 'Add Product' : links.find(([href]) => href === current)?.[1] || 'Administration';
-  return <div className={'admin a-shell' + (collapsed ? ' a-collapsed' : '')}>
+  return <div className={'admin a-shell' + (collapsed ? ' a-collapsed' : '')} onClick={followAdminLink}>
     <aside className={'a-sidebar' + (mobile ? ' a-sidebar-open' : '')} id="admin-navigation">
       <a href="/admin/dashboard" className="a-sidebar-brand"><img src={logo} alt="" /><span>Fortune Rags<small>Administration</small></span></a>
       <nav aria-label="Administration">
@@ -191,7 +219,7 @@ function AdminShell({ session, route, logo, assetUrl }) {
           <div><p>{session.user.email}</p><a href="/admin/settings"><CircleHelp size={16} /> Settings</a><button onClick={logout} disabled={busy}><LogOut size={16} /> Sign out</button></div>
         </details>
       </header>
-      <main className="a-content">{data && error && <p role="alert" className="a-error">{error}</p>}{view}</main>
+      <main className="a-content" key={current + location.search}>{data && error && <p role="alert" className="a-error">{error}</p>}{view}</main>
     </div>
     {dialog && <Confirm dialog={dialog} close={() => setDialog(null)} />}
     {notice && <div className={'a-toast' + (notice.error ? ' a-toast-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text}<button onClick={() => setNotice(null)} aria-label="Dismiss notification">×</button></div>}
