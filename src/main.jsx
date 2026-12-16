@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { products } from './products.js';
+import { CatalogueProvider, displayPrice, useCatalogue } from './catalogue.jsx';
+import { productImageUrl } from './supabase.js';
 import '../style.css';
 import './responsive.css';
 
@@ -9,13 +10,17 @@ const imageUrl = name => photos['../assets/' + name + '.jpg'];
 const nav = [['/products', 'Products'], ['/about', 'About'], ['/packaging', 'Packaging'], ['/warehouse', 'Warehouse'], ['/contact', 'Contact']];
 const path = window.location.pathname.replace(/\.html$/i, '').replace(/\/$/, '') || '/';
 const route = path === '/index' ? '/' : path;
-const currentProduct = products.find(item => route === '/products/' + item.slug || route === '/' + item.slug);
+const Admin = lazy(() => import('./admin/Admin.jsx'));
 const warehouseAddress = ['Plot D, Street 67, Sindh Momin CHS D, Scheme 33', 'New Karachi Industrial Area, Karachi, Pakistan'];
 const mapQuery = encodeURIComponent(warehouseAddress.join(', '));
 const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + mapQuery;
 const warehouseMapUrl = 'https://maps.google.com/maps?output=embed&q=' + mapQuery;
 const contactPhone = '+923341241304';
-const whatsAppUrl = 'https://wa.me/' + contactPhone.slice(1);
+function useContact() {
+  const { settings } = useCatalogue();
+  const phone = settings?.quote_phone || contactPhone;
+  return { phone, email: settings?.contact_email, whatsAppUrl: 'https://wa.me/' + phone.slice(1) };
+}
 const socialIcons = [
   { name: 'Facebook', icon: <path d="M17 2h-3a4 4 0 0 0-4 4v3H7v4h3v9h4v-9h3l1-4h-4V6a1 1 0 0 1 1-1h2Z" /> },
   { name: 'X (Twitter)', icon: <path d="M22 5a8 8 0 0 1-2.4.7 4 4 0 0 0 1.8-2.2 8 8 0 0 1-2.6 1 4 4 0 0 0-7 3.5A11.4 11.4 0 0 1 3.6 4a4 4 0 0 0 1.3 5.4A4 4 0 0 1 3 8.9a4 4 0 0 0 3.2 4 4 4 0 0 1-1.8.1 4 4 0 0 0 3.7 2.8A8 8 0 0 1 2 17.5a11.4 11.4 0 0 0 17.6-9.6v-.5A8 8 0 0 0 22 5Z" /> },
@@ -35,7 +40,7 @@ function Brand() {
   return <a className="brand" href="/" aria-label="Fortune Rags and Wipers Exports home"><Photo name="fortune-logo" alt="" /><span className="brand-name">FORTUNE RAGS <small>AND WIPERS EXPORTS</small></span></a>;
 }
 
-function Header() {
+function Header({ currentProduct }) {
   const [open, setOpen] = useState(false);
   const headerRef = useRef(null);
 
@@ -73,6 +78,8 @@ function Header() {
 }
 
 function Footer() {
+  const { products } = useCatalogue();
+  const { phone, email } = useContact();
   return <footer className="site-footer">
     <div className="wrap footer-main">
       <div className="footer-brand">
@@ -106,11 +113,11 @@ function Footer() {
           </div>
           <div className="footer-contact-row">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-1.7 2a13 13 0 0 1-7.3-7.3L9 8 7 3Z" /></svg>
-            <a href={'tel:' + contactPhone}>{contactPhone}</a>
+            <a href={'tel:' + phone}>{phone}</a>
           </div>
           <div className="footer-contact-row">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>
-            <span>fortunerags.com</span>
+            {email ? <a href={'mailto:' + email}>{email}</a> : <span>fortunerags.com</span>}
           </div>
         </div>
       </div>
@@ -122,6 +129,7 @@ function Footer() {
 }
 
 function WhatsAppLink() {
+  const { whatsAppUrl } = useContact();
   return <a className="whatsapp-link" href={whatsAppUrl} aria-label="Chat with Fortune Rags and Wipers Exports on WhatsApp">
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
       <path d="M16 3a12.5 12.5 0 0 0-10.8 18.8L3.5 28l6.5-1.7A12.5 12.5 0 1 0 16 3Z" />
@@ -130,10 +138,28 @@ function WhatsAppLink() {
   </a>;
 }
 
-function ProductCards({ items = products }) {
-  return <div className="cards">{items.map(product => <article className="card" key={product.slug}>
-    <a className="card-photo" href={'/products/' + product.slug} aria-label={product.name}><Photo name={product.photo} alt="" lazy /></a>
-    <div><h3>{product.name}</h3><p>{product.summary}</p><a href={'/products/' + product.slug}>View details <span className="sr-only">for {product.name}</span> ↗</a></div>
+function ProductPhoto({ product, image = product.images?.[0], alt = '', lazy = false }) {
+  return <img src={productImageUrl(image, imageUrl) || imageUrl('fortune-logo')} alt={image?.alt || alt} loading={lazy ? 'lazy' : 'eager'} />;
+}
+
+function PublicProductFacts({ product }) {
+  const price = displayPrice(product.price, product.currency, product.price_unit);
+  if (!price && !product.availability) return null;
+  return <div className="public-product-facts">
+    {price && <strong>{price}</strong>}
+    {product.availability && <span><span aria-hidden="true">{product.availability === 'Out of Stock' ? '\u25ef' : '\u25cf'}</span> {product.availability}</span>}
+  </div>;
+}
+
+function ProductCards({ items }) {
+  const { products, loading, error } = useCatalogue();
+  const entries = items ?? products;
+  if (!entries.length) {
+    return <p role={error ? 'alert' : 'status'}>{loading ? 'Loading products…' : error ? 'The catalogue is temporarily unavailable.' : 'No products available.'}</p>;
+  }
+  return <div className="cards">{entries.map(product => <article className="card" key={product.slug}>
+    <a className="card-photo" href={'/products/' + product.slug} aria-label={product.name}><ProductPhoto product={product} lazy /></a>
+    <div><h3>{product.name}</h3><p>{product.summary}</p><PublicProductFacts product={product} /><a href={'/products/' + product.slug}>View details <span className="sr-only">for {product.name}</span> ↗</a></div>
   </article>)}</div>;
 }
 
@@ -171,12 +197,18 @@ function WarehouseHero() {
   </>;
 }
 
+function spotlight(products) {
+  const featured = products.filter(product => product.featured);
+  return (featured.length ? featured : products).slice(0, 3);
+}
+
 function Home() {
+  const { products } = useCatalogue();
   return <>
     <WarehouseHero />
     <section className="section"><div className="wrap">
       <div className="section-heading"><div><p className="eyebrow">Product range</p><h2>Find the right material.</h2></div><a className="detail-link" href="/products">Full catalogue ↗</a></div>
-      <ProductCards items={[products[0], products[2], products[3]]} />
+      <ProductCards items={spotlight(products)} />
     </div></section>
     <section className="section about"><div className="wrap split">
       <Photo name="reclaimed-textiles" alt="Bales of reclaimed garments" lazy />
@@ -186,22 +218,26 @@ function Home() {
 }
 
 function Catalogue() {
+  const { products } = useCatalogue();
   return <>
     <section className="catalogue-hero"><div className="wrap">
-      <div className="catalogue-heading"><h1>Product<br />catalogue.</h1><div><p>Wipers, cloths, applicators and recovered fiber for different jobs.</p><a className="detail-link" href="#range">Browse all six products ↓</a></div></div>
-      <div className="catalogue-strip">{[products[0], products[2], products[3]].map(product => <a key={product.slug} href={'/products/' + product.slug}><Photo name={product.photo} alt="" /><span>{product.name} ↗</span></a>)}</div>
+      <div className="catalogue-heading"><h1>Product<br />catalogue.</h1><div><p>Wipers, cloths, applicators and recovered fiber for different jobs.</p><a className="detail-link" href="#range">Browse all products ↓</a></div></div>
+      <div className="catalogue-strip">{spotlight(products).map(product => <a key={product.slug} href={'/products/' + product.slug}><ProductPhoto product={product} /><span>{product.name} ↗</span></a>)}</div>
     </div></section>
     <section className="section" id="range"><div className="wrap"><h2 className="section-title">All products</h2><ProductCards /></div></section>
   </>;
 }
 
 function Product({ product }) {
+  const { products } = useCatalogue();
   return <>
     <section className={'product-hero product-' + product.slug}><div className="wrap product-stage">
-      <div className="product-copy"><a className="back-link" href="/products">← Product catalogue</a><p className="eyebrow">{product.name}</p><h1>{product.headline}</h1><p>{product.summary}</p><Button href={'/inquiry?product=' + product.slug}>Request a quote</Button></div>
-      <div className="product-visual"><Photo name={product.photo} alt={product.name} /></div>
+      <div className="product-copy"><a className="back-link" href="/products">← Product catalogue</a><p className="eyebrow">{product.name}</p><h1>{product.headline}</h1><p>{product.summary}</p><PublicProductFacts product={product} /><Button href={'/inquiry?product=' + product.slug}>Request a quote</Button></div>
+      <div className="product-visual"><ProductPhoto product={product} alt={product.name} /></div>
     </div></section>
-    <section className="section"><div className="wrap"><div className="section-heading"><h2>Choosing your material</h2><a className="detail-link" href="/packaging">Packaging options ↗</a></div><InfoGrid entries={product.features} /></div></section>
+    <section className="section"><div className="wrap"><div className="section-heading"><h2>Choosing your material</h2><a className="detail-link" href="/packaging">Packaging options ↗</a></div>{product.description && <p className="public-product-description">{product.description}</p>}
+      {product.features.length > 0 && <InfoGrid entries={product.features} />}
+      {product.images.length > 1 && <div className="public-product-gallery">{product.images.slice(1).map((image, index) => <ProductPhoto key={index} product={product} image={image} alt={product.name} lazy />)}</div>}</div></section>
     <section className="section about"><div className="wrap"><div className="section-heading"><h2>More from the catalogue</h2><a className="detail-link" href="/products">View all products ↗</a></div><ProductCards items={products.filter(item => item !== product).slice(0, 3)} /></div></section>
   </>;
 }
@@ -289,6 +325,8 @@ function Contact() {
 }
 
 function Inquiry() {
+  const { products, loading } = useCatalogue();
+  const { whatsAppUrl } = useContact();
   const requested = new URLSearchParams(window.location.search).get('product');
   const chosen = products.find(product => product.slug === requested);
 
@@ -310,10 +348,10 @@ function Inquiry() {
         <label>Email <input type="email" name="Email" autoComplete="email" required /></label>
         <label>Company <input name="Company" autoComplete="organization" /></label>
         <label>Quantity <input name="Quantity" placeholder="e.g. 500 kg" required /></label>
-        <label className="full">Product <select name="Product" defaultValue={chosen?.name ?? ''} required><option value="">Choose a product</option>{products.map(product => <option key={product.slug}>{product.name}</option>)}<option>Other</option></select></label>
+        <label className="full">Product <select key={chosen?.slug ?? 'unselected'} name="Product" disabled={loading} defaultValue={chosen?.name ?? ''} required><option value="">Choose a product</option>{products.map(product => <option key={product.slug}>{product.name}</option>)}<option>Other</option></select></label>
         <label className="full">Order details <textarea id="order-details" name="Order details" rows={3} placeholder="Material grade, packing and delivery destination" /></label>
       </div>
-      <button className="button gold" type="submit">Submit Inquiry ↗</button>
+      <button className="button gold" type="submit" disabled={loading}>Submit Inquiry ↗</button>
     </form>
   </div></section>;
 }
@@ -333,13 +371,20 @@ function NotFound() {
 }
 
 function App() {
-  const [title, Page] = currentProduct ? [currentProduct.name, Product] : pages[route] ?? ['Page not found', NotFound];
+  const { products, loading, error } = useCatalogue();
+  const currentProduct = products.find(item => route === '/products/' + item.slug || route === '/' + item.slug);
+  const knownPage = Object.hasOwn(pages, route) ? pages[route] : null;
+  const needsProduct = !knownPage && !currentProduct && (loading || error);
+  const [title, Page] = currentProduct ? [currentProduct.name, Product] : knownPage ?? ['Page not found', NotFound];
   useEffect(() => {
     document.title = title + ' | Fortune Rags and Wipers Exports';
     const target = window.location.hash.slice(1);
     if (target) document.getElementById(target)?.scrollIntoView();
   }, [title]);
-  return <><Header /><main id="main"><Page product={currentProduct} /></main><Footer /><WhatsAppLink /></>;
+  return <><Header currentProduct={currentProduct} /><main id="main">{needsProduct ? <div className="section wrap" role={error ? 'alert' : 'status'}>{error ? 'The catalogue is temporarily unavailable.' : 'Loading product…'}</div> : <Page product={currentProduct} />}</main><Footer /><WhatsAppLink /></>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+const isAdminRoute = route === '/admin' || route.startsWith('/admin/');
+createRoot(document.getElementById('root')).render(isAdminRoute
+  ? <Suspense fallback={<main className="section wrap" role="status">Loading administration…</main>}><Admin route={route} logo={imageUrl('fortune-logo')} assetUrl={imageUrl} /></Suspense>
+  : <CatalogueProvider><App /></CatalogueProvider>);

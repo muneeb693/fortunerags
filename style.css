@@ -121,3 +121,9 @@ textarea { resize:vertical; }
   .detail-layout,.info-grid,.warehouse-gallery { grid-template-columns:1fr; }
   .warehouse-gallery figure:first-child img { aspect-ratio:1.7; }
 }
+
+.public-product-facts { display:flex; flex-wrap:wrap; gap:6px 14px; margin:12px 0; font-size:.92rem; }
+.public-product-facts span { font-weight:600; }
+.public-product-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:16px; margin-top:28px; }
+.public-product-gallery img { width:100%; aspect-ratio:1.35; object-fit:cover; border-radius:4px; }
+.public-product-description { max-width:72ch; white-space:pre-line; }
