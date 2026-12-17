@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { isSizePriced, quotationRate, sizePriceLabel } from '../quotation.js';
+import { displayPrice } from '../catalogue.jsx';
 import { adjustStock, currencies, exportInventory, money, stockStatus, timestamp, units, updatePrices } from './data.js';
 import { CardTitle, Empty, Modal, Pager, ProductCell, Status, Table } from './ui.jsx';
 
@@ -127,7 +129,7 @@ function PriceRow({ item, checked, toggle, assetUrl, mutate, busy }) {
   return <tr>
     <td><input type="checkbox" aria-label={'Select ' + item.name} checked={checked} onChange={toggle} /></td>
     <td><ProductCell item={item} assetUrl={assetUrl} /></td>
-    <td>{money(item.selling_price,item.currency)}</td>
+    <td>{isSizePriced(item.slug) ? sizePriceLabel : <>{money(item.selling_price,item.currency)}<br /><small>FOB · {quotationRate('FOB', item.selling_price, item.currency, item.unit, displayPrice)}</small></>}</td>
     <td><input form={form} className="a-number" type="number" min="0" step=".0001" value={price} onChange={event => setPrice(event.target.value)} aria-label={'Selling price for ' + item.name} /></td>
     <td><input form={form} className="a-number" type="number" min="0" step=".0001" value={cost} onChange={event => setCost(event.target.value)} aria-label={'Cost price for ' + item.name} /></td>
     <td><select form={form} value={currency} onChange={event => setCurrency(event.target.value)} required={price !== '' || cost !== ''} aria-label={'Currency for ' + item.name}><option value="">—</option>{currencies.map(option => <option key={option}>{option}</option>)}</select></td>
@@ -179,9 +181,10 @@ export function Pricing({ data, assetUrl, mutate, busy, confirm, notify, searchP
   }
   return <>
     <section className="a-card">
-      <CardTitle title="Product prices"><a href="/admin/history?tab=price_history">Price history</a></CardTitle>
+      <CardTitle title="Quotation rates"><a href="/admin/history?tab=price_history">Price history</a></CardTitle>
+      <p>Enter the X-Factory rate as the selling price. FOB adds 0.05 per unit. CNF depends on destination.</p>
       <div className="a-filters"><label>Search <input type="search" value={search} onChange={updateSearch} placeholder="Product or SKU" /></label>{query.has('product') && <a href="/admin/pricing">Show all products</a>}</div>
-      {list.length ? <Table label="Product prices" columns={['Select','Product','Current price','New price','Cost price','Currency','Price per unit','Public price','Last updated','Action']}>
+      {list.length ? <Table label="Product prices" columns={['Select','Product','X-Factory and FOB','New X-Factory','Cost price','Currency','Price per unit','Public price','Last updated','Action']}>
         {list.slice(visiblePage * size, (visiblePage + 1) * size).map(item => <PriceRow key={item.id + item.updated_at} item={item} checked={selected.has(item.id)} toggle={() => toggle(item.id)} assetUrl={assetUrl} mutate={mutate} busy={busy} />)}
       </Table> : <Empty />}
       <Pager page={visiblePage} size={size} total={list.length} onPage={setPage} />

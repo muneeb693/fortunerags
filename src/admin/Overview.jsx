@@ -20,7 +20,7 @@ export function Dashboard({ data, assetUrl }) {
   return <>
     <div className="a-actions a-quick"><a className="a-primary" href="/admin/products/new">Add product</a><a className="a-button" href="/admin/inventory">Adjust stock</a><a className="a-button" href="/admin/pricing">Update prices</a></div>
     <div className="a-metrics">
-      {[['Total products', data.products.length], ...groups.slice(0, 3).map(label => [label, count(label)])].map(([label, value]) => <article className="a-card" key={label}><p>{label}</p><strong>{value}</strong></article>)}
+      {[['Total products', active.length], ...groups.slice(0, 3).map(label => [label, count(label)])].map(([label, value]) => <article className="a-card" key={label}><p>{label}</p><strong>{value}</strong></article>)}
       <article className="a-card"><p>Inventory value at cost</p>
         {values.size ? [...values].sort().map(([currency, value]) => <strong key={currency}>{money(value, currency)}</strong>) : <strong>—</strong>}
         <small>Excludes archived and unconfigured values.</small>
@@ -31,7 +31,7 @@ export function Dashboard({ data, assetUrl }) {
         {groups.map(label => <div className="a-bar-row" key={label}><span>{label}</span><meter min="0" max={active.length || 1} value={count(label)} aria-label={label} /><strong>{count(label)}</strong></div>)}
       </section>
       <section className="a-card"><CardTitle title="Product availability" />
-        {[['Public catalogue', shown], ['Hidden or archived', data.products.length - shown]].map(([label, value]) => <div key={label} className="a-bar-row"><span>{label}</span><meter min="0" max={data.products.length || 1} value={value} aria-label={label} /><strong>{value}</strong></div>)}
+        {[['Public catalogue', shown], ['Hidden or draft', active.length - shown]].map(([label, value]) => <div key={label} className="a-bar-row"><span>{label}</span><meter min="0" max={active.length || 1} value={value} aria-label={label} /><strong>{value}</strong></div>)}
       </section>
       <section className="a-card"><CardTitle title="Recently updated products" />
         {recent.length ? <ul className="a-records">{recent.map(product => <li key={product.id}><a href={'/admin/products/edit/' + product.id}><ProductCell item={product} assetUrl={assetUrl} /></a><small>{timestamp(product.updated_at)}</small></li>)}</ul> : <Empty />}

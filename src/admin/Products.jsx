@@ -12,12 +12,13 @@ export function ProductList({ data, assetUrl, mutate, busy, confirm, notify }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [stock, setStock] = useState('');
-  const [state, setState] = useState('');
+  const [state, setState] = useState('current');
   const [order, setOrder] = useState('updated');
   const [page, setPage] = useState(0);
   function filter(setter) { return event => { setter(event.target.value); setPage(0); }; }
   const records = data.products.filter(product => (product.name + ' ' + (product.sku || '') + ' ' + product.slug).toLowerCase().includes(query.trim().toLowerCase())
-    && (!category || product.category_id === category) && (!stock || stockStatus(product) === stock) && (!state || product.status === state))
+    && (!category || product.category_id === category) && (!stock || stockStatus(product) === stock)
+    && (state === 'current' ? product.status !== 'archived' : !state || product.status === state))
     .sort((a, b) => order === 'name' ? a.name.localeCompare(b.name) : order === 'oldest' ? a.updated_at.localeCompare(b.updated_at) : b.updated_at.localeCompare(a.updated_at));
   const size = 12;
   const activePage = Math.min(page, Math.max(0, Math.ceil(records.length / size) - 1));
@@ -41,7 +42,7 @@ export function ProductList({ data, assetUrl, mutate, busy, confirm, notify }) {
       <label>Search <input type="search" value={query} onChange={filter(setQuery)} placeholder="Name, SKU or slug" /></label>
       <label>Category <select value={category} onChange={filter(setCategory)}><option value="">All categories</option>{data.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label>Stock <select value={stock} onChange={filter(setStock)}><option value="">All stock statuses</option>{['In Stock','Low Stock','Out of Stock','Unconfigured'].map(item => <option key={item}>{item}</option>)}</select></label>
-      <label>Status <select value={state} onChange={filter(setState)}><option value="">All statuses</option>{['active','draft','archived'].map(item => <option key={item}>{item}</option>)}</select></label>
+      <label>Status <select value={state} onChange={filter(setState)}><option value="current">Current products</option><option value="">All statuses</option>{['active','draft','archived'].map(item => <option key={item}>{item}</option>)}</select></label>
       <label>Sort <select value={order} onChange={filter(setOrder)}><option value="updated">Recently updated</option><option value="oldest">Oldest updated</option><option value="name">Name A–Z</option></select></label>
     </div>
     {records.length ? <Table label="Products" columns={['Product','Category','Stock','Publication','Updated','Actions']}>
@@ -143,7 +144,7 @@ function Editor({ record, categories, assetUrl, mutate, busy, notify, navigate }
     </section>
     <section className="a-card"><CardTitle title="Product images" />
       <div className="a-images">{images.map((image,index) => <div className="a-image" key={image.key}>
-        {image.file ? <p>{image.file.name}</p> : <img src={productImageUrl(image,assetUrl)} alt="" />}
+        {image.file ? <p>{image.file.name}</p> : <img src={productImageUrl(image, assetUrl, index === 0 ? initial?.slug : undefined)} alt="" />}
         <label>Image description <input value={image.alt} maxLength={200} onChange={event => setImages(previous => previous.map(item => item.key === image.key ? { ...item, alt:event.target.value } : item))} /></label>
         <div className="a-actions">
           <button type="button" disabled={!index} onClick={() => setImages([image, ...images.filter(item => item.key !== image.key)])}>Make cover</button>

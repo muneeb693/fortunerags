@@ -1,4 +1,5 @@
-﻿import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
+import { products } from './products.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -18,9 +19,16 @@ export const publicSupabase = url && publicKey ? createClient(url, key, {
   accessToken: async () => null,
 }) : null;
 
-export function productImageUrl(image, assetUrl) {
+const bundledProductPhotos = new Map(products.map(({ slug, photo, previousPhoto }) => [slug, { photo, previousPhoto }]));
+
+export function productImageUrl(image, assetUrl, productSlug) {
   if (image?.storage_path && supabase) {
     return supabase.storage.from('product-images').getPublicUrl(image.storage_path).data.publicUrl;
+  }
+  const bundled = bundledProductPhotos.get(productSlug);
+  if (bundled && (!image?.asset_key || image.asset_key === bundled.previousPhoto)) {
+    const artwork = assetUrl(bundled.photo);
+    if (artwork) return artwork;
   }
   return image?.asset_key ? assetUrl(image.asset_key) : undefined;
 }

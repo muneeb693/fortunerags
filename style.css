@@ -99,6 +99,7 @@ textarea { resize:vertical; }
 .specs dd { margin:4px 0 0; color:var(--muted); line-height:1.55; }
 .info-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:30px; }
 .info-grid article, .location-card { border:1px solid var(--line); background:#fffdf8; border-radius:4px; padding:clamp(18px,3vw,32px); }
+.home-packaging .actions { margin-top:22px; }
 .info-grid p, .split h2 + p, .inquiry-layout h2 + p, .section-heading h2 + p { margin-top:12px; }
 .split p + p { margin-top:12px; }
 .split p + .button, .split p + .actions, .inquiry-layout > div > a { margin-top:18px; }

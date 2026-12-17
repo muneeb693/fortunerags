@@ -1,9 +1,16 @@
 ﻿import { createContext, useContext, useEffect, useState } from 'react';
-import { products as original } from './products.js';
+import { products as original, quoteCurrency, quoteUnit } from './products.js';
 import { checked, publicSupabase, readAll } from './supabase.js';
 
-const featured = new Set(['recycled-wiping-rags', 'cotton-cleaning-towels', 'textile-waste']);
-const fallback = original.map(product => ({ ...product, featured: featured.has(product.slug), images: [{ asset_key: product.photo, alt: product.name }] }));
+const featured = new Set(['color-knit-light', 'white-cotton-1-light', 'white-towel']);
+const fallback = original.map(product => ({
+  ...product,
+  featured: featured.has(product.slug),
+  price: product.rateCents === null ? null : product.rateCents / 100,
+  currency: quoteCurrency,
+  price_unit: quoteUnit,
+  images: [{ asset_key: product.photo, alt: 'Illustrative textile image for ' + product.name }],
+}));
 const CatalogueContext = createContext(null);
 export const useCatalogue = () => useContext(CatalogueContext);
 export const displayPrice = (price, currency, unit) => price == null || !currency ? '' :

@@ -1,7 +1,9 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { preconnect } from 'react-dom';
 import { CatalogueProvider, displayPrice, useCatalogue } from './catalogue.jsx';
 import { productImageUrl } from './supabase.js';
+import { isSizePriced, quotationRate, quotationTerms, sizePriceLabel } from './quotation.js';
 import '../style.css';
 import './responsive.css';
 
@@ -14,7 +16,8 @@ const Admin = lazy(() => import('./admin/Admin.jsx'));
 const warehouseAddress = ['Plot D, Street 67, Sindh Momin CHS D, Scheme 33', 'New Karachi Industrial Area, Karachi, Pakistan'];
 const mapQuery = encodeURIComponent(warehouseAddress.join(', '));
 const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + mapQuery;
-const warehouseMapUrl = 'https://maps.google.com/maps?output=embed&q=' + mapQuery;
+const warehouseMapOrigin = 'https://www.google.com';
+const warehouseMapUrl = warehouseMapOrigin + '/maps?output=embed&q=' + mapQuery;
 const contactPhone = '+923341241304';
 function useContact() {
   const { settings } = useCatalogue();
@@ -98,7 +101,7 @@ function Footer() {
           {nav.map(([href, label]) => <li key={href}><a href={href}>{label}</a></li>)}
         </ul>
       </nav>
-      <nav className="footer-group" aria-labelledby="footer-products">
+      <nav className="footer-group footer-products" aria-labelledby="footer-products">
         <h2 id="footer-products">Product range</h2>
         <ul>
           {products.map(product => <li key={product.slug}><a href={'/products/' + product.slug}>{product.name}</a></li>)}
@@ -139,27 +142,35 @@ function WhatsAppLink() {
 }
 
 function ProductPhoto({ product, image = product.images?.[0], alt = '', lazy = false }) {
-  return <img src={productImageUrl(image, imageUrl) || imageUrl('fortune-logo')} alt={image?.alt || alt} loading={lazy ? 'lazy' : 'eager'} />;
+  const coverSlug = image === product.images?.[0] ? product.slug : undefined;
+  return <img src={productImageUrl(image, imageUrl, coverSlug) || imageUrl('fortune-logo')} alt={image?.alt || alt} loading={lazy ? 'lazy' : 'eager'} />;
 }
 
-function PublicProductFacts({ product }) {
-  const price = displayPrice(product.price, product.currency, product.price_unit);
+function PublicProductFacts({ product, showPriceTerm = false }) {
+  const sizePriced = isSizePriced(product.slug);
+  const price = sizePriced ? sizePriceLabel : displayPrice(product.price, product.currency, product.price_unit);
   if (!price && !product.availability) return null;
   return <div className="public-product-facts">
-    {price && <strong>{price}</strong>}
+    {price && <strong>{showPriceTerm && !sizePriced ? 'X-Factory · ' + price : price}</strong>}
     {product.availability && <span><span aria-hidden="true">{product.availability === 'Out of Stock' ? '\u25ef' : '\u25cf'}</span> {product.availability}</span>}
   </div>;
 }
 
-function ProductCards({ items }) {
+function ProductCards({ items, featured = false }) {
   const { products, loading, error } = useCatalogue();
   const entries = items ?? products;
   if (!entries.length) {
     return <p role={error ? 'alert' : 'status'}>{loading ? 'Loading products…' : error ? 'The catalogue is temporarily unavailable.' : 'No products available.'}</p>;
   }
-  return <div className="cards">{entries.map(product => <article className="card" key={product.slug}>
+  return <div className={featured ? 'cards featured-products' : 'cards'}>{entries.map(product => <article className="card" key={product.slug}>
     <a className="card-photo" href={'/products/' + product.slug} aria-label={product.name}><ProductPhoto product={product} lazy /></a>
-    <div><h3>{product.name}</h3><p>{product.summary}</p><PublicProductFacts product={product} /><a href={'/products/' + product.slug}>View details <span className="sr-only">for {product.name}</span> ↗</a></div>
+    <div>
+      <h3>{product.name}</h3><p>{product.summary}</p>
+      {featured ? <div className="featured-card-bottom">
+        <PublicProductFacts product={product} />
+        <a href={'/products/' + product.slug}>View details<span className="sr-only"> for {product.name}</span><span className="featured-card-arrow" aria-hidden="true">↗</span></a>
+      </div> : <><PublicProductFacts product={product} /><a href={'/products/' + product.slug}>View details <span className="sr-only">for {product.name}</span> ↗</a></>}
+    </div>
   </article>)}</div>;
 }
 
@@ -202,29 +213,58 @@ function spotlight(products) {
   return (featured.length ? featured : products).slice(0, 3);
 }
 
+const packingFormats = [
+  ['Compressed bales', 'For loose cloth or reclaimed textiles where compact storage matters.'],
+  ['Cartons', 'For folded towels or smaller units organized by count.'],
+  ['Bulk loads', 'For larger textile orders. Specify handling limits and unloading requirements.'],
+];
+
 function Home() {
   const { products } = useCatalogue();
   return <>
     <WarehouseHero />
     <section className="section"><div className="wrap">
-      <div className="section-heading"><div><p className="eyebrow">Product range</p><h2>Find the right material.</h2></div><a className="detail-link" href="/products">Full catalogue ↗</a></div>
-      <ProductCards items={spotlight(products)} />
+      <div className="section-heading featured-products-heading"><div><p className="eyebrow">Product range</p><h2>Find the right material.</h2></div><Button href="/products">Full catalogue</Button></div>
+      <ProductCards items={spotlight(products)} featured />
     </div></section>
-    <section className="section about"><div className="wrap split">
+    <section className="section about" aria-labelledby="home-about-heading"><div className="wrap split">
       <Photo name="reclaimed-textiles" alt="Bales of reclaimed garments" lazy />
-      <div><p className="eyebrow">Fortune Rags and Wipers Exports, Karachi</p><h2>A second use for textiles.</h2><p>Explore practical uses for reclaimed materials and supplies for industrial wiping and cleaning.</p><div className="actions"><Button href="/about">About Fortune Rags and Wipers Exports</Button><a className="detail-link" href="/warehouse">Warehouse gallery ↗</a></div></div>
+      <div>
+        <h2 id="home-about-heading">About Us</h2>
+        <p>Fortune Rags and Wipers Exports is based in Karachi, Pakistan. We supply industrial wiping rags, cleaning cloths and recovered textiles to commercial buyers.</p>
+        <p>Our range includes general-purpose wiping rags for workshops and maintenance teams, as well as absorbent cotton cloths for cleaning. Buyers can choose from knits, flannel, towels and die-cut cloths to suit their work.</p>
+        <div className="actions"><Button href="/about">More about us</Button><a className="detail-link" href="/warehouse">Warehouse gallery ↗</a></div>
+      </div>
     </div></section>
+    <section className="section home-packaging" aria-labelledby="home-packaging-heading">
+      <div className="wrap">
+        <div className="section-heading">
+          <div><p className="eyebrow">Packaging</p><h2 id="home-packaging-heading">Pack for the way you work.</h2></div>
+          <p>Choose a packing format that suits how you receive, store and handle your order.</p>
+        </div>
+        <InfoGrid entries={packingFormats} />
+        <div className="actions">
+          <Button href="/packaging">Explore packaging</Button>
+          <a className="detail-link" href="/inquiry#order-details">Add packing requirements ↗</a>
+        </div>
+      </div>
+    </section>
   </>;
 }
 
 function Catalogue() {
   const { products } = useCatalogue();
+  const category = new URLSearchParams(window.location.search).get('category');
+  const visibleProducts = category ? products.filter(product => product.category === category) : products;
   return <>
     <section className="catalogue-hero"><div className="wrap">
-      <div className="catalogue-heading"><h1>Product<br />catalogue.</h1><div><p>Wipers, cloths, applicators and recovered fiber for different jobs.</p><a className="detail-link" href="#range">Browse all products ↓</a></div></div>
+      <div className="catalogue-heading"><h1>Product<br />catalogue.</h1><div><p>Shop knit, cotton, flannel, towels and die-cut cloths for bulk orders.</p><a className="detail-link" href="#range">Browse all products ↓</a></div></div>
       <div className="catalogue-strip">{spotlight(products).map(product => <a key={product.slug} href={'/products/' + product.slug}><ProductPhoto product={product} /><span>{product.name} ↗</span></a>)}</div>
     </div></section>
-    <section className="section" id="range"><div className="wrap"><h2 className="section-title">All products</h2><ProductCards /></div></section>
+    <section className="section" id="range"><div className="wrap">
+      {category ? <div className="section-heading"><h2>{category}</h2><a className="detail-link" href="/products#range">View all products ↗</a></div> : <h2 className="section-title">All products</h2>}
+      <ProductCards items={visibleProducts} />
+    </div></section>
   </>;
 }
 
@@ -232,7 +272,7 @@ function Product({ product }) {
   const { products } = useCatalogue();
   return <>
     <section className={'product-hero product-' + product.slug}><div className="wrap product-stage">
-      <div className="product-copy"><a className="back-link" href="/products">← Product catalogue</a><p className="eyebrow">{product.name}</p><h1>{product.headline}</h1><p>{product.summary}</p><PublicProductFacts product={product} /><Button href={'/inquiry?product=' + product.slug}>Request a quote</Button></div>
+      <div className="product-copy"><a className="back-link" href="/products">← Product catalogue</a><p className="eyebrow">{product.name}</p><h1>{product.headline}</h1><p>{product.summary}</p><PublicProductFacts product={product} showPriceTerm /><Button href={'/inquiry?product=' + product.slug}>Request a quote</Button></div>
       <div className="product-visual"><ProductPhoto product={product} alt={product.name} /></div>
     </div></section>
     <section className="section"><div className="wrap"><div className="section-heading"><h2>Choosing your material</h2><a className="detail-link" href="/packaging">Packaging options ↗</a></div>{product.description && <p className="public-product-description">{product.description}</p>}
@@ -266,7 +306,7 @@ function About() {
       </div>
       <InfoGrid entries={[
         ['Industrial wiping rags', 'Recycled and new wiping rags for general maintenance, spill cleanup and workshop use.'],
-        ['Cleaning cloths and applicators', 'Cotton cleaning towels, terry bar mops and staining pads for hospitality, janitorial work and surface finishing.'],
+        ['Towels and die cuts', 'Color towels, white towels, bar mops, shop towels and die-cut cloths for commercial cleaning.'],
         ['Recovered textiles', 'Fabric offcuts and other textile waste for buyers sourcing material for reuse or reprocessing.'],
       ]} />
     </div></section>
@@ -287,11 +327,7 @@ function Packaging() {
       <div><p className="eyebrow">Packaging</p><h1>Pack for the way you work.</h1><p>Choose a format based on how you receive, store and use the material.</p><Button href="/inquiry#order-details">Add packing requirements</Button></div>
       <figure><Photo name="reclaimed-textiles" alt="Compressed textile bales with straps" /><figcaption>Compressed textile bales</figcaption></figure>
     </div></section>
-    <section className="section"><div className="wrap"><h2>Discuss a packing format</h2><InfoGrid entries={[
-      ['Compressed bales', 'For loose cloth or reclaimed textiles where compact storage matters.'],
-      ['Cartons', 'For folded towels or smaller units organized by count.'],
-      ['Bulk loads', 'For larger textile orders. Specify handling limits and unloading requirements.'],
-    ]} /></div></section>
+    <section className="section"><div className="wrap"><h2>Discuss a packing format</h2><InfoGrid entries={packingFormats} /></div></section>
   </>;
 }
 
@@ -310,6 +346,9 @@ function Warehouse() {
 }
 
 function Contact() {
+  const [mapLoaded, setMapLoaded] = useState(false);
+  preconnect(warehouseMapOrigin);
+
   return <>
     <section className="contact-hero"><div className="wrap contact-stage">
       <div><p className="eyebrow">Contact Fortune Rags and Wipers Exports</p><h1>Find us in Karachi.</h1><p>For order inquiries, include your product, quantity and delivery destination.</p><Button href="/inquiry">Prepare a quote request</Button></div>
@@ -317,7 +356,10 @@ function Contact() {
         <Photo name="fortune-logo" alt="" />
         <h2>Warehouse address</h2>
         <address>{warehouseAddress[0]}<br />{warehouseAddress[1]}</address>
-        <iframe className="warehouse-map" title="Fortune Rags and Wipers Exports warehouse on Google Maps" src={warehouseMapUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+        <div className="warehouse-map" aria-busy={!mapLoaded}>
+          {!mapLoaded && <p className="warehouse-map-loading" role="status">Loading Google Maps…</p>}
+          <iframe title="Fortune Rags and Wipers Exports warehouse on Google Maps" src={warehouseMapUrl} loading="eager" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setMapLoaded(true)} allowFullScreen />
+        </div>
         <a className="directions" href={mapsUrl}>Open in Google Maps ↗</a>
       </div>
     </div></section>
@@ -329,10 +371,21 @@ function Inquiry() {
   const { whatsAppUrl } = useContact();
   const requested = new URLSearchParams(window.location.search).get('product');
   const chosen = products.find(product => product.slug === requested);
+  const [productSlug, setProductSlug] = useState(null);
+  const [term, setTerm] = useState('X-Factory');
+  const selectedSlug = productSlug ?? chosen?.slug ?? '';
+  const selectedProduct = products.find(product => product.slug === selectedSlug);
+  const sizePriced = isSizePriced(selectedProduct?.slug);
+  const rate = sizePriced
+    ? term === 'CNF' ? 'Price depends on size and destination' : sizePriceLabel
+    : quotationRate(term, selectedProduct?.price, selectedProduct?.currency, selectedProduct?.price_unit, displayPrice);
 
   function submitInquiry(event) {
     event.preventDefault();
-    const fields = Array.from(new FormData(event.currentTarget), ([label, value]) => [label, value.trim()])
+    const form = new FormData(event.currentTarget);
+    form.set('Product', selectedProduct?.name ?? 'Other');
+    form.set('Indicative rate', rate);
+    const fields = Array.from(form, ([label, value]) => [label, value.trim()])
       .filter(([, value]) => value)
       .map(([label, value]) => label + ': ' + value);
     const message = ['Quote request for Fortune Rags and Wipers Exports', '', ...fields].join('\n');
@@ -348,7 +401,11 @@ function Inquiry() {
         <label>Email <input type="email" name="Email" autoComplete="email" required /></label>
         <label>Company <input name="Company" autoComplete="organization" /></label>
         <label>Quantity <input name="Quantity" placeholder="e.g. 500 kg" required /></label>
-        <label className="full">Product <select key={chosen?.slug ?? 'unselected'} name="Product" disabled={loading} defaultValue={chosen?.name ?? ''} required><option value="">Choose a product</option>{products.map(product => <option key={product.slug}>{product.name}</option>)}<option>Other</option></select></label>
+        <label className="full">Product <select name="Product" disabled={loading} value={selectedSlug} onChange={event => setProductSlug(event.target.value)} required><option value="">Choose a product</option>{products.map(product => <option key={product.slug} value={product.slug}>{product.name}</option>)}<option value="other">Other</option></select></label>
+        <label>Quotation term <select name="Quotation term" value={term} onChange={event => setTerm(event.target.value)}>{quotationTerms.map(option => <option key={option}>{option}</option>)}</select></label>
+        <label>Destination <input name="Destination" placeholder="City or destination port" required={term === 'CNF'} /></label>
+        {selectedSlug && <p className="full" aria-live="polite"><strong>{term}</strong> · {rate}</p>}
+        {sizePriced && <label className="full">Size <input name="Size" placeholder="Enter the size you need" required /></label>}
         <label className="full">Order details <textarea id="order-details" name="Order details" rows={3} placeholder="Material grade, packing and delivery destination" /></label>
       </div>
       <button className="button gold" type="submit" disabled={loading}>Submit Inquiry ↗</button>

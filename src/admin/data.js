@@ -1,4 +1,4 @@
-﻿import { checked, productImageUrl, readAll, supabase } from '../supabase.js';
+import { checked, productImageUrl, readAll, supabase } from '../supabase.js';
 
 export const currencies = ['USD', 'PKR', 'EUR', 'GBP', 'AED'];
 export const units = ['KG', 'LB', 'Pieces', 'Bales', 'Cartons', 'Metric Tonnes'];
@@ -47,7 +47,7 @@ export async function cleanImages(images) {
 }
 
 export function thumbnail(product, assetUrl) {
-  return productImageUrl(product.product_images[0], assetUrl) || assetUrl('fortune-logo');
+  return productImageUrl(product.product_images[0], assetUrl, product.slug) || assetUrl('fortune-logo');
 }
 
 export function updatePrices(changes) { return call('admin_update_prices', { changes }); }

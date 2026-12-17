@@ -27,9 +27,9 @@ To revoke access, delete that user's row from `admin_profiles`. Only a project o
 
 ## 3. Migrate the existing products
 
-In SQL Editor run [supabase/seed.sql](supabase/seed.sql). It imports the original six products and categories with the original descriptions, URLs, featured selections and bundled photos. Their prices, costs, stock, thresholds and units begin unconfigured. Public price and availability switches start off. Rerunning the seed does not overwrite a product with the same slug. Run it for initial setup, as a product deleted later can be reintroduced by rerunning it.
+In SQL Editor run [supabase/seed.sql](supabase/seed.sql). It imports the 24 replacement products and deletes the six previous listings and their inventory records. Historical stock and price entries retain their recorded labels. The 18 supplied X-Factory rates are published in USD per KG. Six products use manual quotations. Stock, costs and thresholds begin unconfigured. Rerunning the seed preserves edits to existing replacement products. A replacement product deleted later can be reintroduced by rerunning it.
 
-The seed is generated from the original catalogue snapshot with `node scripts/seed-catalogue.mjs`. Existing product photos are served as bundled files. Images uploaded in the admin panel go to Supabase Storage.
+Generate the seed with `node scripts/seed-catalogue.mjs`. The bundled product images illustrate the textile categories. Upload product-specific images through the admin panel.
 
 ## 4. Run locally
 
@@ -51,7 +51,7 @@ Use Node.js 22.12 or newer.
 ## 6. Verify after setup
 
 - Sign in as the administrator and sign in separately as an Auth user with no admin profile. The second user should be refused access to the dashboard.
-- Request the public catalogue using the publishable key without a session. Confirm the six products are visible using `catalogue_products`. Direct reads of `products`, `inventory`, `admin_profiles` and the audit tables should be denied, and the public catalogue should never return a cost or quantity.
+- Request the public catalogue using the publishable key without a session. Confirm the 24 products are visible using `catalogue_products`. Direct reads of `products`, `inventory`, `admin_profiles` and the audit tables should be denied, and the public catalogue should never return a cost or quantity.
 - Add a draft product and upload an image, then publish it. Verify the product, image, featured control, a price toggle and the quote dropdown on an unauthenticated browser. Archive and restore it before deleting the test record.
 - Save single and bulk price edits. Open stock, test add/remove/set, verify bulk operations and check their history. Try removing more than is available, and verify a losing exact-stock edit from a second tab is rejected.
 - Run through Forgot password with your SMTP configuration, test logout, and verify dashboard and nested admin URLs on mobile and after direct refresh on Vercel.
