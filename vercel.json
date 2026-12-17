@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "fortunerags-614g.vercel.app" }],
+      "destination": "https://fortunerags.vercel.app/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "fortunerags-614g.vercel.app" }],
       "destination": "https://fortunerags.vercel.app/:path*",
